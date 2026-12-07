@@ -50,7 +50,7 @@ public final class JsonBody {
             errors.add(field + ": должно быть строкой");
             return null;
         }
-        String result = value.textValue().strip();
+        String result = trim(value.textValue());
         if (result.length() > MAX_REASON_LENGTH) {
             errors.add(field + ": длина не должна превышать " + MAX_REASON_LENGTH + " символов");
             return null;
@@ -122,6 +122,22 @@ public final class JsonBody {
         }
     }
 
+    private static String trim(String value) {
+        int start = 0;
+        int end = value.length();
+        while (start < end && isSpace(value.charAt(start))) {
+            start++;
+        }
+        while (end > start && isSpace(value.charAt(end - 1))) {
+            end--;
+        }
+        return value.substring(start, end);
+    }
+
+    private static boolean isSpace(char c) {
+        return Character.isWhitespace(c) || Character.isSpaceChar(c);
+    }
+
     private String text(String field, int maxLength) {
         JsonNode value = node.get(field);
         if (value == null || value.isNull()) {
@@ -132,7 +148,7 @@ public final class JsonBody {
             errors.add(field + ": должно быть строкой");
             return null;
         }
-        String result = value.textValue().strip();
+        String result = trim(value.textValue());
         if (result.isEmpty()) {
             errors.add(field + ": не должно быть пустым");
             return null;

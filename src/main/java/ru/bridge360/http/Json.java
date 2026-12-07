@@ -34,7 +34,7 @@ public final class Json {
     public static JsonNode read(byte[] body) {
         try {
             return MAPPER.readTree(body);
-        } catch (IOException e) {
+        } catch (IOException | NumberFormatException | ArithmeticException e) {
             throw ApiException.badRequest("Тело запроса не является корректным JSON");
         }
     }

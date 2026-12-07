@@ -16,6 +16,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -45,9 +47,11 @@ class ApiScenariosTest {
     private long k1;
     private long k2;
     private long k3;
+    private OffsetDateTime testStartedAt;
 
     @BeforeEach
     void startWithTrainingData() throws IOException {
+        testStartedAt = OffsetDateTime.now().truncatedTo(ChronoUnit.MILLIS);
         jdbcUrl = Database.fileUrl(tempDir.resolve("bridge360").toString());
         startApp();
         v1 = api.post("/api/vacancies", vacancyJson("Java-разработчик", "Java", 3, "200000"), C1).id("vacancy_id");
@@ -107,8 +111,14 @@ class ApiScenariosTest {
         }
         JsonNode anna = forV1.json().get("results").get(1).get("criteria");
         assertTrue(anna.get(0).get("matched").asBoolean());
+        assertTrue(anna.get(0).get("explanation").asText().contains("совпадает"));
         assertFalse(anna.get(1).get("matched").asBoolean());
+        assertTrue(anna.get(1).get("explanation").asText().contains("опыта недостаточно"));
         assertTrue(anna.get(2).get("matched").asBoolean());
+        assertTrue(anna.get(2).get("explanation").asText().contains("не превышают"));
+        JsonNode oleg = forV1.json().get("results").get(2).get("criteria");
+        assertTrue(oleg.get(0).get("explanation").asText().contains("не совпадает"));
+        assertTrue(oleg.get(2).get("explanation").asText().contains("превышают бюджет"));
 
         ApiClient.Result forV2 = api.get("/api/vacancies/" + v2 + "/matches", RECRUITER);
         assertEquals(List.of(k1, k3, k2), forV2.ids("results", "candidate_id"));
@@ -270,7 +280,14 @@ class ApiScenariosTest {
         assertEquals("offer_confirmed", last.get("from_status").asText());
         assertEquals("started", last.get("to_status").asText());
         assertEquals("recruiter", last.get("actor_role").asText());
-        assertFalse(last.get("changed_at").asText().isBlank());
+        OffsetDateTime previous = OffsetDateTime.parse(history.get(0).get("changed_at").asText());
+        assertFalse(previous.isBefore(testStartedAt));
+        for (JsonNode entry : history) {
+            OffsetDateTime changedAt = OffsetDateTime.parse(entry.get("changed_at").asText());
+            assertFalse(changedAt.isBefore(previous));
+            previous = changedAt;
+        }
+        assertFalse(previous.isAfter(OffsetDateTime.now()));
 
         ApiClient.Result closed = api.post("/api/vacancies/" + v1 + "/close", null, RECRUITER);
         assertEquals(200, closed.status());
@@ -383,6 +400,15 @@ class ApiScenariosTest {
         assertEquals(400, api.post("/api/candidates", candidateJson("Петр", "Java", 2, "0"), RECRUITER).status());
         assertEquals(400, api.post("/api/candidates", "{\"name\":\"Петр\"", RECRUITER).status());
         assertEquals(400, api.post("/api/candidates", "[]", RECRUITER).status());
+        assertEquals(400, api.post("/api/vacancies",
+                "{\"title\":\"Dev\",\"specialization\":\"Java\",\"min_experience_years\":1,"
+                        + "\"salary_budget_max\":1e-2147483648}", C1).status());
+        assertEquals(400, api.post("/api/vacancies",
+                "{\"title\":\"Dev\",\"specialization\":\"Java\",\"min_experience_years\":1,"
+                        + "\"salary_budget_max\":1e99999999999}", C1).status());
+        assertEquals(400, api.post("/api/vacancies", vacancyJson("\u00a0", "Java", 1, "1000"), C1).status());
+        assertEquals(404, api.get("/api/unknown", RECRUITER).status());
+        assertEquals(405, api.send("DELETE", "/api/vacancies/" + v1, null, RECRUITER).status());
         assertEquals(400, api.post("/api/candidates",
                 "{\"name\":\"\",\"name\":\"Б\",\"specialization\":\"Java\",\"experience_years\":1,"
                         + "\"salary_expectation\":1000}", RECRUITER).status());

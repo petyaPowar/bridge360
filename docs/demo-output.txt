@@ -291,13 +291,13 @@ $ curl -X GET http://localhost:8080/api/applications/1/history -H 'X-Role: compa
   "from_status" : null,
   "to_status" : "proposed",
   "actor_role" : "recruiter",
-  "changed_at" : "2026-12-07T16:42:59.643Z"
+  "changed_at" : "2026-12-07T17:00:13.932Z"
 }, {
   "from_status" : "proposed",
   "to_status" : "rejected",
   "actor_role" : "company",
   "reason" : "Нет опыта работы с Kafka",
-  "changed_at" : "2026-12-07T16:42:59.679Z"
+  "changed_at" : "2026-12-07T17:00:13.966Z"
 } ]
 HTTP 200
 
@@ -326,7 +326,7 @@ $ curl -X GET http://localhost:8080/api/applications/2/history -H 'X-Role: recru
   "from_status" : null,
   "to_status" : "proposed",
   "actor_role" : "recruiter",
-  "changed_at" : "2026-12-07T16:42:59.701Z"
+  "changed_at" : "2026-12-07T17:00:13.986Z"
 } ]
 HTTP 200
 
@@ -388,17 +388,17 @@ $ curl -X GET http://localhost:8080/api/applications/2/history -H 'X-Role: compa
   "from_status" : null,
   "to_status" : "proposed",
   "actor_role" : "recruiter",
-  "changed_at" : "2026-12-07T16:42:59.701Z"
+  "changed_at" : "2026-12-07T17:00:13.986Z"
 }, {
   "from_status" : "proposed",
   "to_status" : "accepted",
   "actor_role" : "company",
-  "changed_at" : "2026-12-07T16:42:59.729Z"
+  "changed_at" : "2026-12-07T17:00:14.014Z"
 }, {
   "from_status" : "accepted",
   "to_status" : "offer_confirmed",
   "actor_role" : "company",
-  "changed_at" : "2026-12-07T16:42:59.737Z"
+  "changed_at" : "2026-12-07T17:00:14.022Z"
 } ]
 HTTP 200
 
@@ -912,13 +912,13 @@ $ curl -X GET http://localhost:8080/api/applications/1/history -H 'X-Role: recru
   "from_status" : null,
   "to_status" : "proposed",
   "actor_role" : "recruiter",
-  "changed_at" : "2026-12-07T16:42:59.643Z"
+  "changed_at" : "2026-12-07T17:00:13.932Z"
 }, {
   "from_status" : "proposed",
   "to_status" : "rejected",
   "actor_role" : "company",
   "reason" : "Нет опыта работы с Kafka",
-  "changed_at" : "2026-12-07T16:42:59.679Z"
+  "changed_at" : "2026-12-07T17:00:13.966Z"
 } ]
 HTTP 200
 
@@ -928,22 +928,22 @@ $ curl -X GET http://localhost:8080/api/applications/2/history -H 'X-Role: recru
   "from_status" : null,
   "to_status" : "proposed",
   "actor_role" : "recruiter",
-  "changed_at" : "2026-12-07T16:42:59.701Z"
+  "changed_at" : "2026-12-07T17:00:13.986Z"
 }, {
   "from_status" : "proposed",
   "to_status" : "accepted",
   "actor_role" : "company",
-  "changed_at" : "2026-12-07T16:42:59.729Z"
+  "changed_at" : "2026-12-07T17:00:14.014Z"
 }, {
   "from_status" : "accepted",
   "to_status" : "offer_confirmed",
   "actor_role" : "company",
-  "changed_at" : "2026-12-07T16:42:59.737Z"
+  "changed_at" : "2026-12-07T17:00:14.022Z"
 }, {
   "from_status" : "offer_confirmed",
   "to_status" : "started",
   "actor_role" : "recruiter",
-  "changed_at" : "2026-12-07T16:42:59.823Z"
+  "changed_at" : "2026-12-07T17:00:14.105Z"
 } ]
 HTTP 200
 

@@ -20,18 +20,21 @@ start_server() {
   BRIDGE360_PORT="$PORT" BRIDGE360_DB_PATH="$DB_DIR/bridge360" java -jar "$JAR" >>"$LOG" 2>&1 &
   SERVER_PID=$!
   for _ in $(seq 1 50); do
-    if curl -s -o /dev/null "$BASE/api/vacancies"; then
+    if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+      break
+    fi
+    if curl -s "$BASE/api/vacancies" 2>/dev/null | grep -q "X-Role"; then
       return
     fi
     sleep 0.2
   done
-  echo "Сервис не запустился, см. $LOG" >&2
+  echo "Сервис не запустился (порт $PORT занят?), см. $LOG" >&2
   exit 1
 }
 
 stop_server() {
   if [[ -n "$SERVER_PID" ]]; then
-    kill "$SERVER_PID"
+    kill "$SERVER_PID" 2>/dev/null || true
     wait "$SERVER_PID" 2>/dev/null || true
     SERVER_PID=""
   fi
