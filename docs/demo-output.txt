@@ -1,0 +1,993 @@
+
+==================== 1. Создание вакансий и кандидатов, проверка обязательных полей ====================
+
+--- V1: компания C1 создаёт вакансию
+$ curl -X POST http://localhost:8080/api/vacancies -H 'X-Role: company' -H 'X-Company-Id: 1' -H 'Content-Type: application/json' -d '{"title":"Java-разработчик","specialization":"Java","min_experience_years":3,"salary_budget_max":200000}'
+{
+  "vacancy_id" : 1,
+  "company_id" : 1,
+  "title" : "Java-разработчик",
+  "specialization" : "Java",
+  "min_experience_years" : 3,
+  "salary_budget_max" : 200000,
+  "status" : "open"
+}
+HTTP 201
+
+--- V2: компания C2 создаёт вакансию
+$ curl -X POST http://localhost:8080/api/vacancies -H 'X-Role: company' -H 'X-Company-Id: 2' -H 'Content-Type: application/json' -d '{"title":"QA-инженер","specialization":"QA","min_experience_years":2,"salary_budget_max":150000}'
+{
+  "vacancy_id" : 2,
+  "company_id" : 2,
+  "title" : "QA-инженер",
+  "specialization" : "QA",
+  "min_experience_years" : 2,
+  "salary_budget_max" : 150000,
+  "status" : "open"
+}
+HTTP 201
+
+--- K1: рекрутер создаёт кандидата
+$ curl -X POST http://localhost:8080/api/candidates -H 'X-Role: recruiter' -H 'Content-Type: application/json' -d '{"name":"Иван","specialization":"Java","experience_years":4,"salary_expectation":180000}'
+{
+  "candidate_id" : 1,
+  "name" : "Иван",
+  "specialization" : "Java",
+  "experience_years" : 4,
+  "salary_expectation" : 180000
+}
+HTTP 201
+
+--- K2
+$ curl -X POST http://localhost:8080/api/candidates -H 'X-Role: recruiter' -H 'Content-Type: application/json' -d '{"name":"Анна","specialization":"Java","experience_years":1,"salary_expectation":190000}'
+{
+  "candidate_id" : 2,
+  "name" : "Анна",
+  "specialization" : "Java",
+  "experience_years" : 1,
+  "salary_expectation" : 190000
+}
+HTTP 201
+
+--- K3
+$ curl -X POST http://localhost:8080/api/candidates -H 'X-Role: recruiter' -H 'Content-Type: application/json' -d '{"name":"Олег","specialization":"QA","experience_years":1,"salary_expectation":230000}'
+{
+  "candidate_id" : 3,
+  "name" : "Олег",
+  "specialization" : "QA",
+  "experience_years" : 1,
+  "salary_expectation" : 230000
+}
+HTTP 201
+
+--- Карточка вакансии V1 для компании C1
+$ curl -X GET http://localhost:8080/api/vacancies/1 -H 'X-Role: company' -H 'X-Company-Id: 1'
+{
+  "vacancy_id" : 1,
+  "company_id" : 1,
+  "title" : "Java-разработчик",
+  "specialization" : "Java",
+  "min_experience_years" : 3,
+  "salary_budget_max" : 200000,
+  "status" : "open"
+}
+HTTP 200
+
+--- Карточка кандидата K1 для рекрутера
+$ curl -X GET http://localhost:8080/api/candidates/1 -H 'X-Role: recruiter'
+{
+  "candidate_id" : 1,
+  "name" : "Иван",
+  "specialization" : "Java",
+  "experience_years" : 4,
+  "salary_expectation" : 180000
+}
+HTTP 200
+
+--- Вакансия с ошибочными полями отклоняется
+$ curl -X POST http://localhost:8080/api/vacancies -H 'X-Role: company' -H 'X-Company-Id: 1' -H 'Content-Type: application/json' -d '{"title":"","specialization":"Java","min_experience_years":-1,"salary_budget_max":0}'
+{
+  "error" : "Некорректные входные данные",
+  "details" : [ "title: не должно быть пустым", "min_experience_years: должно быть не меньше 0", "salary_budget_max: должно быть положительным числом" ]
+}
+HTTP 400
+
+--- Кандидат без обязательных полей отклоняется
+$ curl -X POST http://localhost:8080/api/candidates -H 'X-Role: recruiter' -H 'Content-Type: application/json' -d '{"name":"Пётр","experience_years":2.5}'
+{
+  "error" : "Некорректные входные данные",
+  "details" : [ "specialization: обязательное поле", "experience_years: должно быть целым числом", "salary_expectation: обязательное поле" ]
+}
+HTTP 400
+
+==================== 2. Подбор по вакансиям V1 и V2 ====================
+
+--- Подбор для V1: ожидается K1=3, K2=2, K3=0
+$ curl -X GET http://localhost:8080/api/vacancies/1/matches -H 'X-Role: recruiter'
+{
+  "vacancy_id" : 1,
+  "results" : [ {
+    "candidate_id" : 1,
+    "name" : "Иван",
+    "score" : 3,
+    "criteria" : [ {
+      "criterion" : "specialization",
+      "matched" : true,
+      "points" : 1,
+      "explanation" : "Специализация кандидата «Java» совпадает со специализацией вакансии «Java»"
+    }, {
+      "criterion" : "experience",
+      "matched" : true,
+      "points" : 1,
+      "explanation" : "Опыт кандидата 4 (лет), требуется не меньше 3: условие выполнено"
+    }, {
+      "criterion" : "salary",
+      "matched" : true,
+      "points" : 1,
+      "explanation" : "Зарплатные ожидания кандидата 180000 не превышают бюджет вакансии 200000"
+    } ]
+  }, {
+    "candidate_id" : 2,
+    "name" : "Анна",
+    "score" : 2,
+    "criteria" : [ {
+      "criterion" : "specialization",
+      "matched" : true,
+      "points" : 1,
+      "explanation" : "Специализация кандидата «Java» совпадает со специализацией вакансии «Java»"
+    }, {
+      "criterion" : "experience",
+      "matched" : false,
+      "points" : 0,
+      "explanation" : "Опыт кандидата 1 (лет), требуется не меньше 3: опыта недостаточно"
+    }, {
+      "criterion" : "salary",
+      "matched" : true,
+      "points" : 1,
+      "explanation" : "Зарплатные ожидания кандидата 190000 не превышают бюджет вакансии 200000"
+    } ]
+  }, {
+    "candidate_id" : 3,
+    "name" : "Олег",
+    "score" : 0,
+    "criteria" : [ {
+      "criterion" : "specialization",
+      "matched" : false,
+      "points" : 0,
+      "explanation" : "Специализация кандидата «QA» не совпадает со специализацией вакансии «Java»"
+    }, {
+      "criterion" : "experience",
+      "matched" : false,
+      "points" : 0,
+      "explanation" : "Опыт кандидата 1 (лет), требуется не меньше 3: опыта недостаточно"
+    }, {
+      "criterion" : "salary",
+      "matched" : false,
+      "points" : 0,
+      "explanation" : "Зарплатные ожидания кандидата 230000 превышают бюджет вакансии 200000"
+    } ]
+  } ]
+}
+HTTP 200
+
+--- Подбор для V2: ожидается K1=1, K3=1, K2=0
+$ curl -X GET http://localhost:8080/api/vacancies/2/matches -H 'X-Role: recruiter'
+{
+  "vacancy_id" : 2,
+  "results" : [ {
+    "candidate_id" : 1,
+    "name" : "Иван",
+    "score" : 1,
+    "criteria" : [ {
+      "criterion" : "specialization",
+      "matched" : false,
+      "points" : 0,
+      "explanation" : "Специализация кандидата «Java» не совпадает со специализацией вакансии «QA»"
+    }, {
+      "criterion" : "experience",
+      "matched" : true,
+      "points" : 1,
+      "explanation" : "Опыт кандидата 4 (лет), требуется не меньше 2: условие выполнено"
+    }, {
+      "criterion" : "salary",
+      "matched" : false,
+      "points" : 0,
+      "explanation" : "Зарплатные ожидания кандидата 180000 превышают бюджет вакансии 150000"
+    } ]
+  }, {
+    "candidate_id" : 3,
+    "name" : "Олег",
+    "score" : 1,
+    "criteria" : [ {
+      "criterion" : "specialization",
+      "matched" : true,
+      "points" : 1,
+      "explanation" : "Специализация кандидата «QA» совпадает со специализацией вакансии «QA»"
+    }, {
+      "criterion" : "experience",
+      "matched" : false,
+      "points" : 0,
+      "explanation" : "Опыт кандидата 1 (лет), требуется не меньше 2: опыта недостаточно"
+    }, {
+      "criterion" : "salary",
+      "matched" : false,
+      "points" : 0,
+      "explanation" : "Зарплатные ожидания кандидата 230000 превышают бюджет вакансии 150000"
+    } ]
+  }, {
+    "candidate_id" : 2,
+    "name" : "Анна",
+    "score" : 0,
+    "criteria" : [ {
+      "criterion" : "specialization",
+      "matched" : false,
+      "points" : 0,
+      "explanation" : "Специализация кандидата «Java» не совпадает со специализацией вакансии «QA»"
+    }, {
+      "criterion" : "experience",
+      "matched" : false,
+      "points" : 0,
+      "explanation" : "Опыт кандидата 1 (лет), требуется не меньше 2: опыта недостаточно"
+    }, {
+      "criterion" : "salary",
+      "matched" : false,
+      "points" : 0,
+      "explanation" : "Зарплатные ожидания кандидата 190000 превышают бюджет вакансии 150000"
+    } ]
+  } ]
+}
+HTTP 200
+
+==================== 3. Предложение кандидатуры ====================
+
+--- Рекрутер предлагает K1 на V1
+$ curl -X POST http://localhost:8080/api/applications -H 'X-Role: recruiter' -H 'Content-Type: application/json' -d '{"vacancy_id":1,"candidate_id":1}'
+{
+  "application_id" : 1,
+  "vacancy_id" : 1,
+  "candidate_id" : 1,
+  "status" : "proposed"
+}
+HTTP 201
+
+--- Компания C1 видит предложения по V1
+$ curl -X GET http://localhost:8080/api/vacancies/1/applications -H 'X-Role: company' -H 'X-Company-Id: 1'
+[ {
+  "application_id" : 1,
+  "vacancy_id" : 1,
+  "status" : "proposed",
+  "candidate" : {
+    "candidate_id" : 1,
+    "name" : "Иван",
+    "specialization" : "Java",
+    "experience_years" : 4,
+    "salary_expectation" : 180000
+  }
+} ]
+HTTP 200
+
+==================== 4. Отклонение предложения ====================
+
+--- Отклонение без причины
+$ curl -X POST http://localhost:8080/api/applications/1/reject -H 'X-Role: company' -H 'X-Company-Id: 1' -H 'Content-Type: application/json' -d '{"reason":"  "}'
+{
+  "error" : "Для отклонения обязательна непустая причина (reason)"
+}
+HTTP 400
+
+--- Отклонение с причиной
+$ curl -X POST http://localhost:8080/api/applications/1/reject -H 'X-Role: company' -H 'X-Company-Id: 1' -H 'Content-Type: application/json' -d '{"reason":"Нет опыта работы с Kafka"}'
+{
+  "application_id" : 1,
+  "vacancy_id" : 1,
+  "candidate_id" : 1,
+  "status" : "rejected"
+}
+HTTP 200
+
+--- История кандидатуры 1
+$ curl -X GET http://localhost:8080/api/applications/1/history -H 'X-Role: company' -H 'X-Company-Id: 1'
+[ {
+  "from_status" : null,
+  "to_status" : "proposed",
+  "actor_role" : "recruiter",
+  "changed_at" : "2026-12-07T16:42:59.643Z"
+}, {
+  "from_status" : "proposed",
+  "to_status" : "rejected",
+  "actor_role" : "company",
+  "reason" : "Нет опыта работы с Kafka",
+  "changed_at" : "2026-12-07T16:42:59.679Z"
+} ]
+HTTP 200
+
+==================== 5. Недопустимый переход ====================
+
+--- Рекрутер предлагает K2 на V1
+$ curl -X POST http://localhost:8080/api/applications -H 'X-Role: recruiter' -H 'Content-Type: application/json' -d '{"vacancy_id":1,"candidate_id":2}'
+{
+  "application_id" : 2,
+  "vacancy_id" : 1,
+  "candidate_id" : 2,
+  "status" : "proposed"
+}
+HTTP 201
+
+--- Подтверждение офера из proposed
+$ curl -X POST http://localhost:8080/api/applications/2/confirm-offer -H 'X-Role: company' -H 'X-Company-Id: 1'
+{
+  "error" : "Недопустимый переход: кандидатура 2 в статусе proposed, для перехода в offer_confirmed требуется статус accepted"
+}
+HTTP 409
+
+--- История кандидатуры 2 не изменилась
+$ curl -X GET http://localhost:8080/api/applications/2/history -H 'X-Role: recruiter'
+[ {
+  "from_status" : null,
+  "to_status" : "proposed",
+  "actor_role" : "recruiter",
+  "changed_at" : "2026-12-07T16:42:59.701Z"
+} ]
+HTTP 200
+
+==================== 6. Принятие и подтверждение офера ====================
+
+--- C1 принимает кандидатуру 2
+$ curl -X POST http://localhost:8080/api/applications/2/accept -H 'X-Role: company' -H 'X-Company-Id: 1'
+{
+  "application_id" : 2,
+  "vacancy_id" : 1,
+  "candidate_id" : 2,
+  "status" : "accepted"
+}
+HTTP 200
+
+--- C1 подтверждает офер
+$ curl -X POST http://localhost:8080/api/applications/2/confirm-offer -H 'X-Role: company' -H 'X-Company-Id: 1'
+{
+  "application" : {
+    "application_id" : 2,
+    "vacancy_id" : 1,
+    "candidate_id" : 2,
+    "status" : "offer_confirmed"
+  },
+  "relocation_checklist" : [ {
+    "item_id" : 1,
+    "application_id" : 2,
+    "item_name" : "Разрешение на работу",
+    "completed" : false
+  }, {
+    "item_id" : 2,
+    "application_id" : 2,
+    "item_name" : "Виза",
+    "completed" : false
+  }, {
+    "item_id" : 3,
+    "application_id" : 2,
+    "item_name" : "Жильё",
+    "completed" : false
+  }, {
+    "item_id" : 4,
+    "application_id" : 2,
+    "item_name" : "Первичное обустройство",
+    "completed" : false
+  } ]
+}
+HTTP 200
+
+--- Повторное подтверждение офера
+$ curl -X POST http://localhost:8080/api/applications/2/confirm-offer -H 'X-Role: company' -H 'X-Company-Id: 1'
+{
+  "error" : "Недопустимый переход: кандидатура 2 в статусе offer_confirmed, для перехода в offer_confirmed требуется статус accepted"
+}
+HTTP 409
+
+--- История кандидатуры 2
+$ curl -X GET http://localhost:8080/api/applications/2/history -H 'X-Role: company' -H 'X-Company-Id: 1'
+[ {
+  "from_status" : null,
+  "to_status" : "proposed",
+  "actor_role" : "recruiter",
+  "changed_at" : "2026-12-07T16:42:59.701Z"
+}, {
+  "from_status" : "proposed",
+  "to_status" : "accepted",
+  "actor_role" : "company",
+  "changed_at" : "2026-12-07T16:42:59.729Z"
+}, {
+  "from_status" : "accepted",
+  "to_status" : "offer_confirmed",
+  "actor_role" : "company",
+  "changed_at" : "2026-12-07T16:42:59.737Z"
+} ]
+HTTP 200
+
+==================== 7. Работа с чек-листом ====================
+
+--- Чек-лист кандидатуры 2
+$ curl -X GET http://localhost:8080/api/applications/2/checklist -H 'X-Role: recruiter'
+{
+  "application_id" : 2,
+  "items" : [ {
+    "item_id" : 1,
+    "application_id" : 2,
+    "item_name" : "Разрешение на работу",
+    "completed" : false
+  }, {
+    "item_id" : 2,
+    "application_id" : 2,
+    "item_name" : "Виза",
+    "completed" : false
+  }, {
+    "item_id" : 3,
+    "application_id" : 2,
+    "item_name" : "Жильё",
+    "completed" : false
+  }, {
+    "item_id" : 4,
+    "application_id" : 2,
+    "item_name" : "Первичное обустройство",
+    "completed" : false
+  } ]
+}
+HTTP 200
+
+--- Отметка пункта 2 (виза)
+$ curl -X POST http://localhost:8080/api/applications/2/checklist/2/complete -H 'X-Role: recruiter'
+{
+  "item_id" : 2,
+  "application_id" : 2,
+  "item_name" : "Виза",
+  "completed" : true
+}
+HTTP 200
+
+--- Повторная отметка пункта 2
+$ curl -X POST http://localhost:8080/api/applications/2/checklist/2/complete -H 'X-Role: recruiter'
+{
+  "item_id" : 2,
+  "application_id" : 2,
+  "item_name" : "Виза",
+  "completed" : true
+}
+HTTP 200
+
+--- Чек-лист после отметок: по-прежнему четыре пункта
+$ curl -X GET http://localhost:8080/api/applications/2/checklist -H 'X-Role: recruiter'
+{
+  "application_id" : 2,
+  "items" : [ {
+    "item_id" : 1,
+    "application_id" : 2,
+    "item_name" : "Разрешение на работу",
+    "completed" : false
+  }, {
+    "item_id" : 2,
+    "application_id" : 2,
+    "item_name" : "Виза",
+    "completed" : true
+  }, {
+    "item_id" : 3,
+    "application_id" : 2,
+    "item_name" : "Жильё",
+    "completed" : false
+  }, {
+    "item_id" : 4,
+    "application_id" : 2,
+    "item_name" : "Первичное обустройство",
+    "completed" : false
+  } ]
+}
+HTTP 200
+
+==================== 9. Раннее закрытие вакансии ====================
+
+--- Закрытие V1 без кандидатуры started
+$ curl -X POST http://localhost:8080/api/vacancies/1/close -H 'X-Role: recruiter'
+{
+  "error" : "Вакансию 1 нельзя закрыть: нет кандидатуры в статусе started"
+}
+HTTP 409
+
+==================== 8. Выход на работу и закрытие вакансии ====================
+
+--- Рекрутер предлагает K3 на V1 (останется в proposed)
+$ curl -X POST http://localhost:8080/api/applications -H 'X-Role: recruiter' -H 'Content-Type: application/json' -d '{"vacancy_id":1,"candidate_id":3}'
+{
+  "application_id" : 3,
+  "vacancy_id" : 1,
+  "candidate_id" : 3,
+  "status" : "proposed"
+}
+HTTP 201
+
+--- Выход на работу по кандидатуре 2
+$ curl -X POST http://localhost:8080/api/applications/2/start -H 'X-Role: recruiter'
+{
+  "application_id" : 2,
+  "vacancy_id" : 1,
+  "candidate_id" : 2,
+  "status" : "started"
+}
+HTTP 200
+
+--- Закрытие V1
+$ curl -X POST http://localhost:8080/api/vacancies/1/close -H 'X-Role: recruiter'
+{
+  "vacancy_id" : 1,
+  "company_id" : 1,
+  "title" : "Java-разработчик",
+  "specialization" : "Java",
+  "min_experience_years" : 3,
+  "salary_budget_max" : 200000,
+  "status" : "closed"
+}
+HTTP 200
+
+--- Новый кандидат K4
+$ curl -X POST http://localhost:8080/api/candidates -H 'X-Role: recruiter' -H 'Content-Type: application/json' -d '{"name":"Мария","specialization":"Java","experience_years":5,"salary_expectation":195000}'
+{
+  "candidate_id" : 4,
+  "name" : "Мария",
+  "specialization" : "Java",
+  "experience_years" : 5,
+  "salary_expectation" : 195000
+}
+HTTP 201
+
+--- Предложение K4 на закрытую V1
+$ curl -X POST http://localhost:8080/api/applications -H 'X-Role: recruiter' -H 'Content-Type: application/json' -d '{"vacancy_id":1,"candidate_id":4}'
+{
+  "error" : "Вакансия 1 закрыта: новые предложения запрещены"
+}
+HTTP 409
+
+--- Переход кандидатуры 3 после закрытия V1
+$ curl -X POST http://localhost:8080/api/applications/3/accept -H 'X-Role: company' -H 'X-Company-Id: 1'
+{
+  "error" : "Вакансия 1 закрыта: изменение статусов кандидатур запрещено"
+}
+HTTP 409
+
+--- Статусы кандидатур V1 не изменились
+$ curl -X GET http://localhost:8080/api/vacancies/1/applications -H 'X-Role: recruiter'
+[ {
+  "application_id" : 1,
+  "vacancy_id" : 1,
+  "status" : "rejected",
+  "candidate" : {
+    "candidate_id" : 1,
+    "name" : "Иван",
+    "specialization" : "Java",
+    "experience_years" : 4,
+    "salary_expectation" : 180000
+  }
+}, {
+  "application_id" : 2,
+  "vacancy_id" : 1,
+  "status" : "started",
+  "candidate" : {
+    "candidate_id" : 2,
+    "name" : "Анна",
+    "specialization" : "Java",
+    "experience_years" : 1,
+    "salary_expectation" : 190000
+  }
+}, {
+  "application_id" : 3,
+  "vacancy_id" : 1,
+  "status" : "proposed",
+  "candidate" : {
+    "candidate_id" : 3,
+    "name" : "Олег",
+    "specialization" : "QA",
+    "experience_years" : 1,
+    "salary_expectation" : 230000
+  }
+} ]
+HTTP 200
+
+--- Отметка пункта 3 (жильё) после закрытия V1
+$ curl -X POST http://localhost:8080/api/applications/2/checklist/3/complete -H 'X-Role: recruiter'
+{
+  "item_id" : 3,
+  "application_id" : 2,
+  "item_name" : "Жильё",
+  "completed" : true
+}
+HTTP 200
+
+==================== 10. Доступ другой компании и чужой роли ====================
+
+--- C2 запрашивает вакансию V1
+$ curl -X GET http://localhost:8080/api/vacancies/1 -H 'X-Role: company' -H 'X-Company-Id: 2'
+{
+  "error" : "Вакансия 1 принадлежит другой компании"
+}
+HTTP 403
+
+--- C2 запрашивает предложения по V1
+$ curl -X GET http://localhost:8080/api/vacancies/1/applications -H 'X-Role: company' -H 'X-Company-Id: 2'
+{
+  "error" : "Вакансия 1 принадлежит другой компании"
+}
+HTTP 403
+
+--- C2 видит только свои вакансии
+$ curl -X GET http://localhost:8080/api/vacancies -H 'X-Role: company' -H 'X-Company-Id: 2'
+[ {
+  "vacancy_id" : 2,
+  "company_id" : 2,
+  "title" : "QA-инженер",
+  "specialization" : "QA",
+  "min_experience_years" : 2,
+  "salary_budget_max" : 150000,
+  "status" : "open"
+} ]
+HTTP 200
+
+--- C2 запрашивает карточку K1, которого ей не предлагали
+$ curl -X GET http://localhost:8080/api/candidates/1 -H 'X-Role: company' -H 'X-Company-Id: 2'
+{
+  "error" : "Кандидат 1 не предлагался на вакансии компании 2"
+}
+HTTP 403
+
+--- C1 запрашивает карточку K1, предложенного ей
+$ curl -X GET http://localhost:8080/api/candidates/1 -H 'X-Role: company' -H 'X-Company-Id: 1'
+{
+  "candidate_id" : 1,
+  "name" : "Иван",
+  "specialization" : "Java",
+  "experience_years" : 4,
+  "salary_expectation" : 180000
+}
+HTTP 200
+
+--- Рекрутер предлагает K3 на V2
+$ curl -X POST http://localhost:8080/api/applications -H 'X-Role: recruiter' -H 'Content-Type: application/json' -d '{"vacancy_id":2,"candidate_id":3}'
+{
+  "application_id" : 4,
+  "vacancy_id" : 2,
+  "candidate_id" : 3,
+  "status" : "proposed"
+}
+HTTP 201
+
+--- Рекрутер пытается принять предложение за компанию
+$ curl -X POST http://localhost:8080/api/applications/4/accept -H 'X-Role: recruiter'
+{
+  "error" : "Операция доступна только роли company"
+}
+HTTP 403
+
+--- C1 пытается принять предложение по вакансии C2
+$ curl -X POST http://localhost:8080/api/applications/4/accept -H 'X-Role: company' -H 'X-Company-Id: 1'
+{
+  "error" : "Вакансия 2 принадлежит другой компании"
+}
+HTTP 403
+
+--- C1 пытается смотреть историю кандидатуры по вакансии C2
+$ curl -X GET http://localhost:8080/api/applications/4/history -H 'X-Role: company' -H 'X-Company-Id: 1'
+{
+  "error" : "Вакансия 2 принадлежит другой компании"
+}
+HTTP 403
+
+--- Компания пытается предложить кандидата
+$ curl -X POST http://localhost:8080/api/applications -H 'X-Role: company' -H 'X-Company-Id: 2' -H 'Content-Type: application/json' -d '{"vacancy_id":2,"candidate_id":1}'
+{
+  "error" : "Операция доступна только роли recruiter"
+}
+HTTP 403
+
+--- Компания пытается открыть чек-лист
+$ curl -X GET http://localhost:8080/api/applications/2/checklist -H 'X-Role: company' -H 'X-Company-Id: 1'
+{
+  "error" : "Операция доступна только роли recruiter"
+}
+HTTP 403
+
+--- Компания пытается отметить выход на работу
+$ curl -X POST http://localhost:8080/api/applications/4/start -H 'X-Role: company' -H 'X-Company-Id: 2'
+{
+  "error" : "Операция доступна только роли recruiter"
+}
+HTTP 403
+
+--- Запрос без роли
+$ curl -X GET http://localhost:8080/api/vacancies
+{
+  "error" : "Не указан заголовок X-Role (recruiter или company)"
+}
+HTTP 400
+
+--- Несуществующая компания
+$ curl -X GET http://localhost:8080/api/vacancies -H 'X-Role: company' -H 'X-Company-Id: 99'
+{
+  "error" : "Компания 99 не найдена среди тестовых компаний"
+}
+HTTP 403
+
+==================== 11. Некорректные и повторные запросы ====================
+
+--- Повторное предложение K3 на V2
+$ curl -X POST http://localhost:8080/api/applications -H 'X-Role: recruiter' -H 'Content-Type: application/json' -d '{"vacancy_id":2,"candidate_id":3}'
+{
+  "error" : "Кандидат 3 уже предлагался на вакансию 2"
+}
+HTTP 409
+
+--- Предложение на несуществующую вакансию
+$ curl -X POST http://localhost:8080/api/applications -H 'X-Role: recruiter' -H 'Content-Type: application/json' -d '{"vacancy_id":99,"candidate_id":1}'
+{
+  "error" : "Вакансия 99 не найдена"
+}
+HTTP 404
+
+--- Ошибочный тип поля
+$ curl -X POST http://localhost:8080/api/applications -H 'X-Role: recruiter' -H 'Content-Type: application/json' -d '{"vacancy_id":"2","candidate_id":1}'
+{
+  "error" : "Некорректные входные данные",
+  "details" : [ "vacancy_id: должно быть положительным целым числом" ]
+}
+HTTP 400
+
+--- Тело не JSON
+$ curl -X POST http://localhost:8080/api/candidates -H 'X-Role: recruiter' -H 'Content-Type: application/json' -d '{"name":"Пётр"'
+{
+  "error" : "Тело запроса не является корректным JSON"
+}
+HTTP 400
+
+--- Предложения по V2: дубликата нет
+$ curl -X GET http://localhost:8080/api/vacancies/2/applications -H 'X-Role: company' -H 'X-Company-Id: 2'
+[ {
+  "application_id" : 4,
+  "vacancy_id" : 2,
+  "status" : "proposed",
+  "candidate" : {
+    "candidate_id" : 3,
+    "name" : "Олег",
+    "specialization" : "QA",
+    "experience_years" : 1,
+    "salary_expectation" : 230000
+  }
+} ]
+HTTP 200
+
+==================== 12. Сводная аналитика ====================
+
+--- Сводка рекрутера
+$ curl -X GET http://localhost:8080/api/analytics/summary -H 'X-Role: recruiter'
+{
+  "vacancies" : {
+    "open" : 1,
+    "closed" : 1
+  },
+  "applications" : {
+    "proposed" : 2,
+    "accepted" : 0,
+    "rejected" : 1,
+    "offer_confirmed" : 0,
+    "started" : 1
+  }
+}
+HTTP 200
+
+--- Сводка компании C1
+$ curl -X GET http://localhost:8080/api/analytics/summary -H 'X-Role: company' -H 'X-Company-Id: 1'
+{
+  "vacancies" : {
+    "open" : 0,
+    "closed" : 1
+  },
+  "applications" : {
+    "proposed" : 1,
+    "accepted" : 0,
+    "rejected" : 1,
+    "offer_confirmed" : 0,
+    "started" : 1
+  }
+}
+HTTP 200
+
+--- Сводка компании C2
+$ curl -X GET http://localhost:8080/api/analytics/summary -H 'X-Role: company' -H 'X-Company-Id: 2'
+{
+  "vacancies" : {
+    "open" : 1,
+    "closed" : 0
+  },
+  "applications" : {
+    "proposed" : 1,
+    "accepted" : 0,
+    "rejected" : 0,
+    "offer_confirmed" : 0,
+    "started" : 0
+  }
+}
+HTTP 200
+
+==================== Доп. 1. Выгрузка кандидатур V1 в CSV ====================
+
+--- CSV по V1
+$ curl -X GET http://localhost:8080/api/vacancies/1/applications/export -H 'X-Role: recruiter'
+application_id,candidate_id,candidate_name,specialization,status
+1,1,Иван,Java,rejected
+2,2,Анна,Java,started
+3,3,Олег,QA,proposed
+
+HTTP 200
+
+==================== Доп. 2. Количество кандидатур по вакансиям ====================
+
+--- Рекрутер
+$ curl -X GET http://localhost:8080/api/analytics/vacancies -H 'X-Role: recruiter'
+[ {
+  "vacancy_id" : 1,
+  "company_id" : 1,
+  "title" : "Java-разработчик",
+  "status" : "closed",
+  "applications_count" : 3
+}, {
+  "vacancy_id" : 2,
+  "company_id" : 2,
+  "title" : "QA-инженер",
+  "status" : "open",
+  "applications_count" : 1
+} ]
+HTTP 200
+
+--- Компания C2
+$ curl -X GET http://localhost:8080/api/analytics/vacancies -H 'X-Role: company' -H 'X-Company-Id: 2'
+[ {
+  "vacancy_id" : 2,
+  "company_id" : 2,
+  "title" : "QA-инженер",
+  "status" : "open",
+  "applications_count" : 1
+} ]
+HTTP 200
+
+==================== 12. Перезапуск сервиса ====================
+Сервис остановлен
+Сервис запущен заново на той же базе ./data/demo
+
+--- V1 после перезапуска
+$ curl -X GET http://localhost:8080/api/vacancies/1 -H 'X-Role: recruiter'
+{
+  "vacancy_id" : 1,
+  "company_id" : 1,
+  "title" : "Java-разработчик",
+  "specialization" : "Java",
+  "min_experience_years" : 3,
+  "salary_budget_max" : 200000,
+  "status" : "closed"
+}
+HTTP 200
+
+--- Кандидатуры V1 после перезапуска
+$ curl -X GET http://localhost:8080/api/vacancies/1/applications -H 'X-Role: recruiter'
+[ {
+  "application_id" : 1,
+  "vacancy_id" : 1,
+  "status" : "rejected",
+  "candidate" : {
+    "candidate_id" : 1,
+    "name" : "Иван",
+    "specialization" : "Java",
+    "experience_years" : 4,
+    "salary_expectation" : 180000
+  }
+}, {
+  "application_id" : 2,
+  "vacancy_id" : 1,
+  "status" : "started",
+  "candidate" : {
+    "candidate_id" : 2,
+    "name" : "Анна",
+    "specialization" : "Java",
+    "experience_years" : 1,
+    "salary_expectation" : 190000
+  }
+}, {
+  "application_id" : 3,
+  "vacancy_id" : 1,
+  "status" : "proposed",
+  "candidate" : {
+    "candidate_id" : 3,
+    "name" : "Олег",
+    "specialization" : "QA",
+    "experience_years" : 1,
+    "salary_expectation" : 230000
+  }
+} ]
+HTTP 200
+
+--- История кандидатуры 1 после перезапуска
+$ curl -X GET http://localhost:8080/api/applications/1/history -H 'X-Role: recruiter'
+[ {
+  "from_status" : null,
+  "to_status" : "proposed",
+  "actor_role" : "recruiter",
+  "changed_at" : "2026-12-07T16:42:59.643Z"
+}, {
+  "from_status" : "proposed",
+  "to_status" : "rejected",
+  "actor_role" : "company",
+  "reason" : "Нет опыта работы с Kafka",
+  "changed_at" : "2026-12-07T16:42:59.679Z"
+} ]
+HTTP 200
+
+--- История кандидатуры 2 после перезапуска
+$ curl -X GET http://localhost:8080/api/applications/2/history -H 'X-Role: recruiter'
+[ {
+  "from_status" : null,
+  "to_status" : "proposed",
+  "actor_role" : "recruiter",
+  "changed_at" : "2026-12-07T16:42:59.701Z"
+}, {
+  "from_status" : "proposed",
+  "to_status" : "accepted",
+  "actor_role" : "company",
+  "changed_at" : "2026-12-07T16:42:59.729Z"
+}, {
+  "from_status" : "accepted",
+  "to_status" : "offer_confirmed",
+  "actor_role" : "company",
+  "changed_at" : "2026-12-07T16:42:59.737Z"
+}, {
+  "from_status" : "offer_confirmed",
+  "to_status" : "started",
+  "actor_role" : "recruiter",
+  "changed_at" : "2026-12-07T16:42:59.823Z"
+} ]
+HTTP 200
+
+--- Чек-лист кандидатуры 2 после перезапуска
+$ curl -X GET http://localhost:8080/api/applications/2/checklist -H 'X-Role: recruiter'
+{
+  "application_id" : 2,
+  "items" : [ {
+    "item_id" : 1,
+    "application_id" : 2,
+    "item_name" : "Разрешение на работу",
+    "completed" : false
+  }, {
+    "item_id" : 2,
+    "application_id" : 2,
+    "item_name" : "Виза",
+    "completed" : true
+  }, {
+    "item_id" : 3,
+    "application_id" : 2,
+    "item_name" : "Жильё",
+    "completed" : true
+  }, {
+    "item_id" : 4,
+    "application_id" : 2,
+    "item_name" : "Первичное обустройство",
+    "completed" : false
+  } ]
+}
+HTTP 200
+
+--- Сводка рекрутера после перезапуска
+$ curl -X GET http://localhost:8080/api/analytics/summary -H 'X-Role: recruiter'
+{
+  "vacancies" : {
+    "open" : 1,
+    "closed" : 1
+  },
+  "applications" : {
+    "proposed" : 2,
+    "accepted" : 0,
+    "rejected" : 1,
+    "offer_confirmed" : 0,
+    "started" : 1
+  }
+}
+HTTP 200
